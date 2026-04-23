@@ -183,3 +183,77 @@ void GetupController::recoverFromBack() {
   setMotorPositions(POSE_BACK_B, 1200);
   setMotorPositions(POSE_BACK_C, 1000);
 }
+
+void GetupController::checkIfFallen() {
+  static int fup   = 0;
+  static int fdown = 0;
+
+  static const double ACC_TOLERANCE = 80.0;
+  static const int ACC_STEPS = 100;
+
+  const double *acc = mAccelerometer->getValues();
+
+  fup   = (acc[1] < 512.0 - ACC_TOLERANCE) ? fup   + 1 : 0;
+  fdown = (acc[1] > 512.0 + ACC_TOLERANCE) ? fdown + 1 : 0;
+
+  if (fup > ACC_STEPS) {
+    cout << ">> FALL DETECTED: Front fall — pushing up from ground..." << endl;
+    blinkEyeLED(5, 100);
+    recoverFromFront();
+    standUp();
+    fup = 0;
+    mEyeLed->set(0x00FF00);
+    cout << ">> Robot is now standing." << endl;
+  }
+  else if (fdown > ACC_STEPS) {
+    cout << ">> FALL DETECTED: Back fall — rolling sideways and standing..." << endl;
+    blinkEyeLED(3, 300);
+    recoverFromBack();
+    standUp();
+    fdown = 0;
+    mEyeLed->set(0x00FF00);
+    cout << ">> Robot is now standing." << endl;
+  }
+}
+
+void GetupController::run() {
+  cout << "===== Humanoid Get-Up Controller =====" << endl;
+  cout << "Robot will stand up automatically after falling." << endl;
+  cout << "F: Front recovery test  |  B: Back recovery test" << endl;
+  cout << "======================================" << endl;
+
+  myStep();
+  standUp();
+
+  while (true) {
+    checkIfFallen();
+
+    int key = 0;
+    while ((key = mKeyboard->getKey()) >= 0) {
+      switch (key) {
+        case 'F': case 'f':
+          cout << "[KEY] Front recovery test..." << endl;
+          blinkEyeLED(2, 100);
+          recoverFromFront();
+          standUp();
+          break;
+
+        case 'B': case 'b':
+          cout << "[KEY] Back recovery test..." << endl;
+          blinkEyeLED(1, 300);
+          recoverFromBack();
+          standUp();
+          break;
+      }
+    }
+
+    myStep();
+  }
+}
+
+int main(int argc, char **argv) {
+  GetupController *controller = new GetupController();
+  controller->run();
+  delete controller;
+  return 0;
+}
